@@ -59,11 +59,14 @@ jobs:
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             mkdir -p android/app/keystore
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/keystore/vietsage-release.jks
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > android/app/keystore/vietsage-release.jks
+            CLEAN_STORE_PASS=$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | tr -d '\r\n')
+            CLEAN_KEY_PASS=$(printf '%s' "$ANDROID_KEY_PASSWORD" | tr -d '\r\n')
+            CLEAN_ALIAS=$(printf '%s' "$ANDROID_KEY_ALIAS" | tr -d '\r\n')
             cat <<EOF > android/key.properties
-          storePassword=${ANDROID_KEYSTORE_PASSWORD}
-          keyPassword=${ANDROID_KEY_PASSWORD}
-          keyAlias=${ANDROID_KEY_ALIAS}
+          storePassword=${CLEAN_STORE_PASS}
+          keyPassword=${CLEAN_KEY_PASS}
+          keyAlias=${CLEAN_ALIAS}
           storeFile=keystore/vietsage-release.jks
           EOF
             echo "Configured Android release signing keystore."

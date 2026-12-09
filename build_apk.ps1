@@ -51,7 +51,7 @@ if (-not (Test-Path $destDir)) {
 # Clean old APKs in destination to keep strictly 1 APK
 Get-ChildItem -Path $destDir -Filter "*.apk" -File | Remove-Item -Force -ErrorAction SilentlyContinue
 
-$destFileName = "VietSage Buồng phòng $formattedVersion.apk"
+$destFileName = "VietSageBuongPhong_$formattedVersion.apk"
 $destFile = Join-Path $destDir $destFileName
 Copy-Item -Path $builtApk -Destination $destFile -Force
 

@@ -30,11 +30,13 @@ class ResStrings {
   // Task detail strings - Không có ký tự '<' thừa vì nút đã có icon mũi tên
   static const String backToList = 'Quay lại danh sách';
   static const String startClean = 'Bắt đầu dọn phòng';
-  static const String completeClean = 'Đã dọn xong';
+  static const String completeClean = 'Đã dọn xong • Kiểm tra Setup';
   static const String recleanBtn = 'Báo phòng cần dọn dẹp lại';
-  static const String cleanDoneTitle = 'Dọn phòng thành công';
-  static const String cleanDoneMsg = 'Đã hoàn tất dọn phòng!';
+  static const String cleanDoneTitle = 'Dọn phòng & Setup thành công';
+  static const String cleanDoneMsg = 'Đã hoàn tất dọn phòng và kiểm tra sản phẩm setup!';
   static const String close = 'Đóng';
+  static const String setupChecklistTitle = 'Kiểm tra Setup phòng';
+  static const String manageSetupProducts = 'Danh sách sản phẩm kiểm tra setup';
 
   /// Trạng thái chuẩn hóa chỉ hiển thị: 'Cần dọn', 'Đang dọn', 'Đã dọn'
   static String label(String s) {

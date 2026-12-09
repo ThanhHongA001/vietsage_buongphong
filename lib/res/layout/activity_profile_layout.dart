@@ -9,8 +9,12 @@ class ActivityProfileLayout extends StatelessWidget {
   final String hotelName;
   final String? hotelId;
   final VoidCallback onBackClick;
-  final VoidCallback onEditNameClick;
-  final VoidCallback onSelectRoleClick;
+  final VoidCallback? onEditNameClick;
+  final VoidCallback? onSelectRoleClick;
+  final VoidCallback? onManageSetupProductsClick;
+  final int activeSetupProductCount;
+  final VoidCallback? onCheckUpdateClick;
+  final String appVersionLabel;
   final VoidCallback onLogoutClick;
 
   const ActivityProfileLayout({
@@ -21,8 +25,12 @@ class ActivityProfileLayout extends StatelessWidget {
     required this.hotelName,
     this.hotelId,
     required this.onBackClick,
-    required this.onEditNameClick,
-    required this.onSelectRoleClick,
+    this.onEditNameClick,
+    this.onSelectRoleClick,
+    this.onManageSetupProductsClick,
+    this.activeSetupProductCount = 0,
+    this.onCheckUpdateClick,
+    this.appVersionLabel = '',
     required this.onLogoutClick,
   });
 
@@ -99,48 +107,167 @@ class ActivityProfileLayout extends StatelessWidget {
             ),
             const SizedBox(height: 24),
 
-            // Section 1: Information Details Card (Xuống dòng thông tin cho từng mục)
+            // Section 1: Information Details Card (Đẩy Khách sạn lên đầu, rồi Email, Họ tên, Chức danh tĩnh không cho sửa)
             Container(
               decoration: AppDrawables.bgCard,
               padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 1. Họ và tên
-                  _buildStackedInteractiveRow(
-                    label: 'Họ và tên',
-                    value: staffName.isNotEmpty ? staffName : 'Chưa thiết lập',
-                    icon: AppDrawables.icEdit,
-                    onTap: onEditNameClick,
+                  // 1. Khách sạn (Đẩy lên đầu)
+                  _buildStackedStaticRow(
+                    label: 'Khách sạn',
+                    value: hotelName.isNotEmpty ? hotelName : 'VietSage Hotel',
                   ),
                   const Divider(height: 24, color: Color(0xFFF1F5F9)),
 
-                  // 2. Bộ phận / Chức danh
-                  _buildStackedInteractiveRow(
-                    label: 'Bộ phận / Chức danh',
-                    value: staffRole.isNotEmpty ? staffRole : 'Nhân viên buồng phòng',
-                    icon: AppDrawables.icEdit,
-                    onTap: onSelectRoleClick,
-                  ),
-                  const Divider(height: 24, color: Color(0xFFF1F5F9)),
-
-                  // 3. Email tài khoản
+                  // 2. Email tài khoản
                   _buildStackedStaticRow(
                     label: 'Email tài khoản',
                     value: email.isNotEmpty ? email : 'Chưa thiết lập',
                   ),
                   const Divider(height: 24, color: Color(0xFFF1F5F9)),
 
-                  // 4. Khách sạn (Đã bỏ hoàn toàn Mã khách sạn ID)
+                  // 3. Họ và tên (Tĩnh, không cho sửa theo yêu cầu)
                   _buildStackedStaticRow(
-                    label: 'Khách sạn',
-                    value: hotelName.isNotEmpty ? hotelName : 'VietSage Hotel',
+                    label: 'Họ và tên',
+                    value: staffName.isNotEmpty ? staffName : 'Nhân viên buồng phòng',
+                  ),
+                  const Divider(height: 24, color: Color(0xFFF1F5F9)),
+
+                  // 4. Bộ phận / Chức danh (Tĩnh, không cho sửa theo yêu cầu)
+                  _buildStackedStaticRow(
+                    label: 'Bộ phận / Chức danh',
+                    value: staffRole.isNotEmpty ? staffRole : 'Nhân viên buồng phòng',
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: 18),
+
+            // Section 1.5: Quản lý danh sách sản phẩm kiểm tra setup phòng
+            if (onManageSetupProductsClick != null) ...[
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onManageSetupProductsClick,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    decoration: AppDrawables.bgCard,
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: ResColors.brandLight,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.checklist_rtl_rounded,
+                            color: ResColors.brand,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Danh sách sản phẩm kiểm tra setup',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: ResColors.textDark,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                'Đang áp dụng $activeSetupProductCount sản phẩm khi hoàn tất phòng',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: ResColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: ResColors.textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ] else
+              const SizedBox(height: 10),
+
+            // Section 1.6: Kiểm tra cập nhật ứng dụng từ GitHub
+            if (onCheckUpdateClick != null) ...[
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onCheckUpdateClick,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    decoration: AppDrawables.bgCard,
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: ResColors.infoLight,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.system_update_rounded,
+                            color: ResColors.info,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Kiểm tra cập nhật ứng dụng',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: ResColors.textDark,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                appVersionLabel.isNotEmpty
+                                    ? 'Phiên bản hiện tại: $appVersionLabel'
+                                    : 'Tự động tải phiên bản mới nhất từ GitHub',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: ResColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: ResColors.textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
 
             // Section 2: Logout Button Card
             SizedBox(
@@ -193,46 +320,6 @@ class ActivityProfileLayout extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Row có thể bấm chỉnh sửa: Label ở trên, Value ở dưới
-  Widget _buildStackedInteractiveRow({
-    required String label,
-    required String value,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(fontSize: 13.5, color: ResColors.textMuted),
-                ),
-                const Spacer(),
-                Icon(icon, size: 15, color: ResColors.brand),
-              ],
-            ),
-            const SizedBox(height: 5),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.bold,
-                color: ResColors.textDark,
               ),
             ),
           ],

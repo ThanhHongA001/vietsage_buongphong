@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../api/api_manager.dart';
 import '../api/model/room_model.dart';
+import '../api/model/setup_item_model.dart';
 import '../res/layout/activity_task_detail_layout.dart';
 import '../session_store.dart';
+import '../setup_checklist_store.dart';
+import 'setup_checklist_activity.dart';
 
 class TaskDetailActivity extends StatefulWidget {
   final RoomModel room;
@@ -18,8 +21,12 @@ class _TaskDetailActivityState extends State<TaskDetailActivity> {
   late RoomModel _currentRoom;
   bool _isBusy = false;
   String? _errorMessage;
+  int _setupCheckedCount = 0;
+  int _setupTotalCount = 0;
+  RoomSetupRecord? _setupRecord;
 
   late final SessionStore _session;
+  late final SetupChecklistStore _setupStore;
   late final ApiClient _api;
 
   @override
@@ -27,9 +34,25 @@ class _TaskDetailActivityState extends State<TaskDetailActivity> {
     super.initState();
     _currentRoom = widget.room;
     _session = SessionStore.instance;
+    _setupStore = SetupChecklistStore.instance;
     _api = ApiManager.getInstance(_session).client;
 
+    _loadSetupSummary();
     _loadLatestRoomInfo();
+  }
+
+  Future<void> _loadSetupSummary() async {
+    await _setupStore.init();
+    if (!mounted) return;
+    final hotelId = _session.hotelId;
+    final activeProducts = _setupStore.getActiveProducts(hotelId);
+    final draft = _setupStore.getRoomDraft(hotelId, _currentRoom.id);
+    final record = _setupStore.getLatestRoomRecord(hotelId, _currentRoom.id);
+    setState(() {
+      _setupTotalCount = activeProducts.length;
+      _setupCheckedCount = draft.reviewedCountFor(activeProducts);
+      _setupRecord = record;
+    });
   }
 
   void _loadLatestRoomInfo() {
@@ -143,48 +166,33 @@ class _TaskDetailActivityState extends State<TaskDetailActivity> {
     }
   }
 
-  // Popup xác nhận khi bấm nút "Đã dọn xong" phòng trường hợp bấm nhầm
-  void _confirmComplete() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Xác nhận đã dọn xong?',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        content: Text(
-          'Bạn có chắc chắn phòng ${_currentRoom.roomNumber} đã được dọn sạch sẽ hay chưa?\n\nPhòng sẽ được đổi sang trạng thái "Đã dọn" và thông báo hoàn tất tới Lễ tân.',
-          style: const TextStyle(fontSize: 14.5, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Chưa xong'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF16A34A),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              _markRoomReady();
-            },
-            child: const Text('Xác nhận đã dọn xong'),
-          ),
-        ],
+  // Sau khi bấm "Đã dọn xong", mở màn hình kiểm tra danh sách sản phẩm setup phòng
+  Future<void> _openSetupChecklist() async {
+    final result = await Navigator.of(context).push<RoomSetupRecord>(
+      MaterialPageRoute(
+        builder: (_) => SetupChecklistActivity(room: _currentRoom),
       ),
     );
+    if (!mounted) return;
+
+    if (result != null) {
+      _markRoomReady(result);
+    } else {
+      // Cập nhật số lượng sản phẩm đã tick dở nếu nhân viên quay lại giữa chừng
+      _loadSetupSummary();
+    }
   }
 
-  void _markRoomReady() {
-    setState(() => _isBusy = true);
+  void _markRoomReady(RoomSetupRecord setupRecord) {
+    setState(() {
+      _isBusy = true;
+      _errorMessage = null;
+    });
     final hotelId = _session.hotelId;
 
     void finalizeReady() {
       final path = '/hotels/${Uri.encodeComponent(hotelId)}/rooms/${Uri.encodeComponent(_currentRoom.id)}/ready';
-      _api.request('PATCH', path, {}, (data, error) {
+      _api.request('PATCH', path, {}, (data, error) async {
         if (!mounted) return;
         setState(() => _isBusy = false);
         if (error != null) {
@@ -192,19 +200,32 @@ class _TaskDetailActivityState extends State<TaskDetailActivity> {
           return;
         }
 
+        await _setupStore.saveRoomRecord(hotelId, setupRecord);
+        await _setupStore.clearRoomDraft(hotelId, _currentRoom.id);
+
+        if (!mounted) return;
         setState(() {
+          _setupRecord = setupRecord;
+          _setupCheckedCount = 0;
           _currentRoom = _currentRoom.copyWith(
             status: 'AVAILABLE',
             taskStatus: 'COMPLETED',
           );
         });
 
+        final summaryLine = setupRecord.isFullyOk
+            ? 'Đã kiểm tra setup đủ ${setupRecord.okCount}/${setupRecord.totalItems} sản phẩm.'
+            : 'Đã kiểm tra setup (${setupRecord.okCount}/${setupRecord.totalItems} đủ, ${setupRecord.missingCount} món báo thiếu).';
+
         showDialog(
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            title: const Text('Dọn phòng thành công'),
-            content: Text('Phòng ${_currentRoom.roomNumber} đã dọn xong!'),
+            title: const Text('Dọn phòng & Setup thành công'),
+            content: Text(
+              'Phòng ${_currentRoom.roomNumber} đã dọn xong và sẵn sàng đón khách!\n\n$summaryLine',
+              style: const TextStyle(fontSize: 14.5, height: 1.4),
+            ),
             actions: [
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
@@ -259,14 +280,19 @@ class _TaskDetailActivityState extends State<TaskDetailActivity> {
     final hotelId = _session.hotelId;
     final path = '/hotels/${Uri.encodeComponent(hotelId)}/rooms/${Uri.encodeComponent(_currentRoom.id)}/re-clean';
 
-    _api.request('POST', path, {}, (data, error) {
+    _api.request('POST', path, {}, (data, error) async {
       if (!mounted) return;
       setState(() => _isBusy = false);
       if (error != null) {
         setState(() => _errorMessage = error.message);
         return;
       }
+      await _setupStore.clearRoomDraft(hotelId, _currentRoom.id);
+      await _setupStore.clearRoomRecord(hotelId, _currentRoom.id);
+      if (!mounted) return;
       setState(() {
+        _setupRecord = null;
+        _setupCheckedCount = 0;
         _currentRoom = _currentRoom.copyWith(status: 'PROCESSING');
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -287,9 +313,12 @@ class _TaskDetailActivityState extends State<TaskDetailActivity> {
         room: _currentRoom,
         isBusy: _isBusy,
         errorMessage: _errorMessage,
+        setupCheckedCount: _setupCheckedCount,
+        setupTotalCount: _setupTotalCount,
+        setupRecord: _setupRecord,
         onBackClick: () => Navigator.of(context).pop(_currentRoom),
         onStartCleanClick: _startCleanImmediately,
-        onCompleteClick: _confirmComplete,
+        onCompleteClick: _openSetupChecklist,
         onRecleanClick: _confirmReclean,
       ),
     );

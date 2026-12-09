@@ -33,6 +33,16 @@ class ApiClient {
   final String? _password;
   SessionStore? _sessionStore;
 
+  String get _effectiveEmail =>
+      (_sessionStore != null && _sessionStore!.email.isNotEmpty)
+          ? _sessionStore!.email
+          : (_email ?? '');
+
+  String get _effectivePassword =>
+      (_sessionStore != null && _sessionStore!.password.isNotEmpty)
+          ? _sessionStore!.password
+          : (_password ?? '');
+
   static bool _isRefreshing = false;
   static final List<Completer<bool>> _refreshWaiters = [];
 
@@ -96,7 +106,8 @@ class ApiClient {
     if (contentType != null) {
       headers['Content-Type'] = contentType;
     }
-    final t = overrideToken ?? _token;
+    final currentToken = _token.isNotEmpty ? _token : (_sessionStore?.accessToken ?? '');
+    final t = overrideToken ?? currentToken;
     if (t.isNotEmpty && !t.startsWith('cookie-')) {
       headers['Authorization'] = 'Bearer $t';
     }
@@ -166,10 +177,11 @@ class ApiClient {
         final refreshed = await refreshTokenFuture();
         if (refreshed) {
           _token = _sessionStore!.accessToken;
-          return await _rawRequest(method, path, body);
+          return await _rawRequest(method, path, body, overrideToken: _token);
         } else {
-          _sessionStore?.notifySessionExpired();
-          throw ApiException(401, 'Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.');
+          // Duy trì phiên đăng nhập ("login mãi mãi đến khi logout thì thôi"),
+          // không tự động đá người dùng ra màn hình đăng nhập khi gặp lỗi mạng/token tạm thời.
+          throw ApiException(401, 'Phiên làm việc đang được đồng bộ lại. Vui lòng thử lại sau giây lát.');
         }
       }
       rethrow;
@@ -487,10 +499,11 @@ class ApiClient {
         }
       }
 
-      if (!success && _email != null && _password != null && _email.isNotEmpty) {
+      if (!success && _effectiveEmail.isNotEmpty && _effectivePassword.isNotEmpty) {
         final completer = Completer<bool>();
-        login(_email, _password, _sessionStore?.hotelId, (acc, ref, hId, hName, sName, sRole, err) {
+        login(_effectiveEmail, _effectivePassword, _sessionStore?.hotelId, (acc, ref, hId, hName, sName, sRole, err) {
           if (err == null && acc.isNotEmpty) {
+            _token = acc;
             _sessionStore?.updateTokens(acc, ref);
             completer.complete(true);
           } else {

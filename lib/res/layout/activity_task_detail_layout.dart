@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../api/model/room_model.dart';
+import '../../api/model/setup_item_model.dart';
 import '../../drawable/drawables.dart';
 import '../values/colors.dart';
 import '../values/strings.dart';
@@ -8,6 +9,9 @@ class ActivityTaskDetailLayout extends StatelessWidget {
   final RoomModel room;
   final bool isBusy;
   final String? errorMessage;
+  final int setupCheckedCount;
+  final int setupTotalCount;
+  final RoomSetupRecord? setupRecord;
   final VoidCallback onBackClick;
   final VoidCallback onStartCleanClick;
   final VoidCallback onCompleteClick;
@@ -18,6 +22,9 @@ class ActivityTaskDetailLayout extends StatelessWidget {
     required this.room,
     required this.isBusy,
     this.errorMessage,
+    this.setupCheckedCount = 0,
+    this.setupTotalCount = 0,
+    this.setupRecord,
     required this.onBackClick,
     required this.onStartCleanClick,
     required this.onCompleteClick,
@@ -300,8 +307,50 @@ class ActivityTaskDetailLayout extends StatelessWidget {
                         ),
                       ],
 
-                      // 2. KHI ĐÃ BẤM BẮT ĐẦU ("ĐANG DỌN"): Nút bắt đầu biến mất, hiện DUY NHẤT nút "Đã dọn xong"
+                      // 2. KHI ĐÃ BẤM BẮT ĐẦU ("ĐANG DỌN"): Nút "Đã dọn xong • Kiểm tra Setup"
                       if (isCleaning) ...[
+                        if (setupTotalCount > 0) ...[
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: setupCheckedCount > 0
+                                  ? ResColors.brandLight.withValues(alpha: 0.65)
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: setupCheckedCount > 0
+                                    ? ResColors.brand.withValues(alpha: 0.4)
+                                    : ResColors.border,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  setupCheckedCount > 0
+                                      ? Icons.checklist_rtl_rounded
+                                      : Icons.inventory_2_outlined,
+                                  size: 18,
+                                  color: ResColors.brand,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    setupCheckedCount > 0
+                                        ? 'Đang kiểm tra setup: $setupCheckedCount/$setupTotalCount sản phẩm'
+                                        : 'Sau khi dọn xong sẽ kiểm tra $setupTotalCount sản phẩm setup phòng',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: ResColors.text,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         SizedBox(
                           width: double.infinity,
                           height: 52,
@@ -322,8 +371,12 @@ class ActivityTaskDetailLayout extends StatelessWidget {
                         ),
                       ],
 
-                      // 3. KHI ĐÃ DỌN XONG ("ĐÃ DỌN"): Cho phép báo cần dọn lại nếu phát sinh
+                      // 3. KHI ĐÃ DỌN XONG ("ĐÃ DỌN"): Hiển thị kết quả kiểm tra setup (nếu có) & nút báo dọn lại
                       if (isCleaned) ...[
+                        if (setupRecord != null) ...[
+                          _buildSetupResultCard(setupRecord!),
+                          const SizedBox(height: 16),
+                        ],
                         SizedBox(
                           width: double.infinity,
                           height: 52,
@@ -350,6 +403,80 @@ class ActivityTaskDetailLayout extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+
+  Widget _buildSetupResultCard(RoomSetupRecord record) {
+    final isOk = record.isFullyOk;
+    final accentColor = isOk ? ResColors.success : const Color(0xFFD97706);
+    final bgColor = isOk ? const Color(0xFFF0FDF4) : const Color(0xFFFFFBEB);
+    final borderColor = isOk ? const Color(0xFFBBF7D0) : const Color(0xFFFDE68A);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                isOk ? Icons.verified_rounded : Icons.warning_amber_rounded,
+                color: accentColor,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  isOk
+                      ? 'Kiểm tra Setup OK (${record.okCount}/${record.totalItems} sản phẩm)'
+                      : 'Setup hoàn tất • Thiếu ${record.missingCount}/${record.totalItems} sản phẩm',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                    color: accentColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (record.missingItems.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'Sản phẩm báo thiếu:',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+            ),
+            const SizedBox(height: 4),
+            for (final item in record.missingItems)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  '• $item',
+                  style: const TextStyle(fontSize: 13, color: Color(0xFF92400E)),
+                ),
+              ),
+          ],
+          if (record.note.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Ghi chú setup: ${record.note}',
+              style: const TextStyle(fontSize: 13, color: ResColors.textDark),
+            ),
+          ],
+          if (record.checkedBy.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Người kiểm tra: ${record.checkedBy}',
+              style: const TextStyle(fontSize: 12, color: ResColors.textMuted),
+            ),
+          ],
+        ],
       ),
     );
   }

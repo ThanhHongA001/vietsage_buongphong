@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>VietSage Buồng phòng</string>
+	<string>VietSageBuongPhong</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Ứng dụng cần quyền truy cập camera để quét mã QR phòng và tác vụ dọn dẹp.</string>
 	<key>CFBundleExecutable</key>

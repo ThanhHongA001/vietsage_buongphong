@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/api_manager.dart';
 import '../api/model/room_model.dart';
 import '../api/realtime_client.dart';
+import '../app_updater.dart';
 import '../notification_helper.dart';
 import '../res/layout/activity_home_layout.dart';
 import '../session_store.dart';
@@ -52,6 +53,13 @@ class _HomeActivityState extends State<HomeActivity> {
     _startRealtime();
     _fetchUserProfile();
     _startPeriodicSync();
+
+    // Tự động kiểm tra bản cập nhật mới nhất trên GitHub khi mở ứng dụng
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AppUpdater.checkAndPrompt(context);
+      }
+    });
   }
 
   @override

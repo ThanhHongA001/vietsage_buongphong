@@ -4,6 +4,7 @@ import 'notification_helper.dart';
 import 'res/values/strings.dart';
 import 'res/values/styles.dart';
 import 'session_store.dart';
+import 'setup_checklist_store.dart';
 import 'ui/home_activity.dart';
 import 'ui/login_activity.dart';
 
@@ -12,8 +13,12 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize notifications
-  await NotificationHelper.init();
+  // Initialize notifications safely so nothing blocks app launch
+  try {
+    await NotificationHelper.init();
+  } catch (e) {
+    debugPrint('Notification init error: $e');
+  }
 
   // Set system UI overlay style
   SystemChrome.setSystemUIOverlayStyle(
@@ -25,9 +30,10 @@ void main() async {
     ),
   );
 
-  // Initialize persistent SessionStore
+  // Initialize persistent SessionStore & SetupChecklistStore
   final sessionStore = SessionStore.instance;
   await sessionStore.init();
+  await SetupChecklistStore.instance.init();
 
   sessionStore.onSessionExpired = () {
     navigatorKey.currentState?.pushAndRemoveUntil(

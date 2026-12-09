@@ -28,11 +28,11 @@ jobs:
           cd build/ios/iphoneos
           mkdir Payload
           cp -r Runner.app Payload/
-          zip -r "VietSage_Buong_Phong.ipa" Payload
-          mv "VietSage_Buong_Phong.ipa" ../../../
+          zip -r "VietSageBuongPhong.ipa" Payload
+          mv "VietSageBuongPhong.ipa" ../../../
 
       - name: Upload iOS IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VietSage_Buong_Phong_iOS
-          path: VietSage_Buong_Phong.ipa
+          name: VietSageBuongPhong_iOS
+          path: VietSageBuongPhong.ipa

@@ -86,7 +86,7 @@ jobs:
         run: |
           APK_NAME="VietSageBuongPhong-v${{ steps.version.outputs.version_name }}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "${APK_NAME}"
-          echo "apk_name=${APK_NAME}" >> "$GITHUB_ENV"
+          echo "APK_NAME=${APK_NAME}" >> "$GITHUB_ENV"
 
       - name: Publish GitHub Release
         env:

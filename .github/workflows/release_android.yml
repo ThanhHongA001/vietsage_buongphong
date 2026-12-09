@@ -50,7 +50,6 @@ jobs:
           echo "Detected version: v${VERSION_NAME} (Build ${BUILD_NUMBER})"
 
       - name: Configure Android Release Keystore
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -58,14 +57,19 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          mkdir -p android/app/keystore
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/keystore/vietsage-release.jks
-          cat <<EOF > android/key.properties
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            mkdir -p android/app/keystore
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/keystore/vietsage-release.jks
+            cat <<EOF > android/key.properties
           storePassword=${ANDROID_KEYSTORE_PASSWORD}
           keyPassword=${ANDROID_KEY_PASSWORD}
           keyAlias=${ANDROID_KEY_ALIAS}
           storeFile=keystore/vietsage-release.jks
           EOF
+            echo "Configured Android release signing keystore."
+          else
+            echo "Warning: ANDROID_KEYSTORE_BASE64 secret not set, falling back to debug signing."
+          fi
 
       - name: Install dependencies
         run: flutter pub get
